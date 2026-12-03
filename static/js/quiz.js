@@ -239,6 +239,18 @@ async function backToSetup() {
 }
 
 /* ── 問題レンダリング ── */
+
+// 問題文を、本体と注釈に分ける。
+// 注釈は、行の頭が「(注」(半角・全角の括弧) の最初の行から終わりまで。無ければ note は空。
+function splitNote(text) {
+  const m = /^[ \t　]*[(（][ \t　]*注/m.exec(text || '');
+  if (!m) return { body: text || '', note: '' };
+  return {
+    body: text.slice(0, m.index).replace(/\s+$/, ''),
+    note: text.slice(m.index).trim(),
+  };
+}
+
 function renderQuestion() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   SoundManager.play('start');
@@ -274,8 +286,12 @@ function renderQuestion() {
     caseEl.classList.add('hidden');
   }
 
-  // 問題文
-  document.getElementById('q-text').textContent = q.question_text;
+  // 問題文 (終わりの注釈は分けて、小さく出す)
+  const { body, note } = splitNote(q.question_text);
+  document.getElementById('q-text').textContent = body;
+  const noteEl = document.getElementById('q-note');
+  noteEl.textContent = note;
+  noteEl.classList.toggle('hidden', !note);
   document.getElementById('q-hint').textContent =
     q.is_multiple ? '2 つ選んでください（選んだ瞬間に判定）' : '1 つ選んでください';
 
