@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 
 from db import open_initialized_db
-from routers import history, link_preview, questions, recommend, sessions, stats
+from routers import glossary, history, link_preview, questions, recommend, sessions, stats
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ app.include_router(history.router)
 app.include_router(stats.router)
 app.include_router(recommend.router)
 app.include_router(link_preview.router)
+app.include_router(glossary.router)
 
 # 静的ファイルの配信（フロントエンド）
 # フェーズ 4 で本格的な HTML/CSS/JS を配置する

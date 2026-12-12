@@ -66,11 +66,12 @@
         <div class="card stat-card c-success">
           <div class="card-title">正解数</div>
           <div class="stat-value text-success" id="stat-correct">—</div>
-          <div class="stat-sub">問</div>
+          <div class="stat-sub">問 (ヒントなし)</div>
         </div>
         <div class="card stat-card c-teal">
           <div class="card-title">総正答率</div>
           <div class="stat-value" id="stat-accuracy">—</div>
+          <div class="stat-sub">ヒントを使った解答は除く</div>
         </div>
         <div class="card stat-card">
           <div class="card-title">カリキュラム別</div>
@@ -84,6 +85,17 @@
               <div class="stat-value" id="stat-old-cur" style="font-size:1.6rem">—</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- ヒントの内訳 (#26) -->
+      <div class="card gap">
+        <div class="card-title">💡 ヒントの内訳</div>
+        <div class="hint-breakdown">
+          <div><div class="hb-label">ヒントなしで正解</div><div class="hb-value text-success" id="hb-no-hint-correct">—</div></div>
+          <div><div class="hb-label">ヒントありで正解</div><div class="hb-value" id="hb-hint-correct">—</div></div>
+          <div class="hb-alert"><div class="hb-label">ヒントありで不正解</div><div class="hb-value" id="hb-hint-wrong">—</div></div>
+          <div><div class="hb-label">ヒントなしで不正解</div><div class="hb-value" id="hb-no-hint-wrong">—</div></div>
         </div>
       </div>
 
