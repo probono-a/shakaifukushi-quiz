@@ -195,6 +195,7 @@ img{max-width:100%;}
 .option.wrong{border-color:var(--danger);background:var(--danger-dim);}
 .option.reveal-correct{border-color:var(--success);background:var(--success-dim);}
 .option.disabled{cursor:default;pointer-events:none;}
+.option.disabled .term{pointer-events:auto;}  /* 答えたあとも、用語のポップアップは出す (#33) */
 .opt-num{
   width:28px;height:28px;border-radius:50%;background:var(--bg-surface);
   border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center;
