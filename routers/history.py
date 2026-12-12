@@ -20,6 +20,7 @@ class HistoryCreate(BaseModel):
     edition: int
     time_sec: float | None = None
     selected_options: list[int] | None = None  # 選んだ選択肢の番号。DB には小さい順に "1,3" の形で入れる
+    used_hint: bool = False  # 解く前にヒント (用語集) を使ったか (#26)
 
 
 @router.post("/history", status_code=201)
@@ -33,8 +34,8 @@ def record_answer(body: HistoryCreate):
     with get_db() as conn:
         conn.execute(
             """INSERT INTO history
-               (session_id, question_id, answered_at, is_correct, subject, curriculum, edition, time_sec, selected_options)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               (session_id, question_id, answered_at, is_correct, subject, curriculum, edition, time_sec, selected_options, used_hint)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 body.session_id,
                 body.question_id,
@@ -45,6 +46,7 @@ def record_answer(body: HistoryCreate):
                 body.edition,
                 body.time_sec,
                 selected,
+                1 if body.used_hint else 0,
             ),
         )
         conn.commit()
@@ -66,14 +68,14 @@ def export_history_csv():
     """解答履歴を CSV 形式でダウンロードする（Gemini などでの分析用）"""
     with get_db() as conn:
         rows = conn.execute(
-            """SELECT question_id, subject, edition, curriculum, is_correct, answered_at, selected_options
+            """SELECT question_id, subject, edition, curriculum, is_correct, answered_at, selected_options, used_hint
                FROM history
                ORDER BY answered_at DESC"""
         ).fetchall()
 
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["問題ID", "科目", "エディション（回）", "カリキュラム", "正誤", "解答日時", "選んだ選択肢"])
+    writer.writerow(["問題ID", "科目", "エディション（回）", "カリキュラム", "正誤", "解答日時", "選んだ選択肢", "ヒント"])
     for row in rows:
         writer.writerow([
             row["question_id"],
@@ -83,6 +85,7 @@ def export_history_csv():
             "正解" if row["is_correct"] else "不正解",
             row["answered_at"],
             row["selected_options"] or "",
+            {1: "あり", 0: "なし"}.get(row["used_hint"], ""),  # この列を足す前の履歴 (null) は空
         ])
 
     output.seek(0)

@@ -99,6 +99,13 @@ function renderOverview(stats) {
   const oldC = cur.find(c => c.curriculum === 'old');
   setEl('stat-new-cur', newC ? newC.accuracy + '%' : '—');
   setEl('stat-old-cur', oldC ? oldC.accuracy + '%' : '—');
+
+  // ヒントの内訳 (#26)
+  const hb = stats.hint_breakdown;
+  setEl('hb-no-hint-correct', hb.no_hint_correct.toLocaleString());
+  setEl('hb-hint-correct',    hb.hint_correct.toLocaleString());
+  setEl('hb-hint-wrong',      hb.hint_wrong.toLocaleString());
+  setEl('hb-no-hint-wrong',   hb.no_hint_wrong.toLocaleString());
 }
 
 /* ── Exam prediction ── */
@@ -312,12 +319,15 @@ function renderSessionTable(data) {
   tbody.innerHTML = data.map(s => {
     const dt = s.started_at ? new Date(s.started_at).toLocaleString('ja-JP',
       { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-    const cls = s.accuracy >= 60 ? 'bd-success' : s.accuracy >= 40 ? 'bd-warning' : 'bd-danger';
+    // 正答率はヒントを使った解答を除く。ヒントなしの解答が無いセッションは null で「—」(#26)
+    const acc = s.accuracy === null
+      ? '<span class="text-muted">—</span>'
+      : `<span class="badge ${s.accuracy >= 60 ? 'bd-success' : s.accuracy >= 40 ? 'bd-warning' : 'bd-danger'}">${s.accuracy}%</span>`;
     return `<tr>
       <td>${dt}</td>
       <td><span class="badge bd-primary">${MODE_LABEL[s.mode] || s.mode}</span></td>
       <td class="text-muted">${s.answered_count}問</td>
-      <td><span class="badge ${cls}">${s.accuracy}%</span></td>
+      <td>${acc}</td>
     </tr>`;
   }).join('');
 }

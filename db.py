@@ -25,6 +25,12 @@ SUBJECT_MAPPINGS = [
 ]
 
 
+# 正解率・解く時間の平均に入れる解答の条件 (#26)。
+# ヒントを使った解答は、正解でも不正解でも実力を測ったものではないので、分子からも分母からも外す。
+# used_hint が null (列を足す前の履歴) は、ヒントなしとみなす
+NO_HINT = "COALESCE(used_hint, 0) = 0"
+
+
 def get_db_path() -> str:
     """使う DB の絶対パスを返す。環境変数 QUIZ_DB_PATH があればそれを使う。
 
@@ -117,6 +123,18 @@ def init_db(conn: sqlite3.Connection) -> None:
         cursor.execute("ALTER TABLE history ADD COLUMN time_sec REAL")
     if "selected_options" not in existing:
         cursor.execute("ALTER TABLE history ADD COLUMN selected_options TEXT")
+    # ヒント (用語集) を解く前に使ったか。1 = 使った、0 = 使わなかった、null = この列を足す前の履歴 (#26)
+    if "used_hint" not in existing:
+        cursor.execute("ALTER TABLE history ADD COLUMN used_hint INTEGER")
+
+    # 用語集テーブル (#26)。正本はリポジトリの外にあり、converter/import_glossary.py でまるごと入れ替える
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS glossary (
+        term     TEXT PRIMARY KEY,
+        reading  TEXT,
+        meaning  TEXT
+    )
+    """)
 
     # 科目マッピングテーブル
     cursor.execute("""

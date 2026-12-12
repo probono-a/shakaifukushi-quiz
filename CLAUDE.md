@@ -41,10 +41,15 @@ DB のパスは `db.py` の `get_db_path()` だけが決める。環境変数 `Q
 
 - `questions` — 過去問。`id` は `{回}_{問番号}` 形式。`is_reviewed` (0 = 未確認、1 = 確認済み) で人の確認状態を持つ。`needs_check` (0 / 1) と `check_note` (理由) で「要確認」の印を持つ (確認状態とは連動しない)
 - `sessions` — 学習セッションのメタデータ (UUID、mode、config JSON)
-- `history` — 1解答ごとの記録 (`time_sec`、`is_correct`、`curriculum` を含む)。`time_sec` は、時間を計らないセッションでは `null` (ダッシュボードの平均から外れる)
-- `subject_mapping` — 旧カリキュラム→新カリキュラムの科目名マッピング (2024年改定対応) 。クエリでは `COALESCE(sm.subject_new, q.subject)` で統一表示する
+- `history` — 1解答ごとの記録 (`time_sec`、`is_correct`、`curriculum` を含む)。`time_sec` は、時間を計らないセッションでは `null` (ダッシュボードの平均から外れる)。`used_hint` は、解く前にヒント (用語集) を使ったか (1 / 0、列を足す前の履歴は `null` でヒントなしとみなす)
+- `subject_mapping` — 旧カリキュラム→新カリキュラムの科目名マッピング (2024年改定対応)
+  - クエリでは `COALESCE(sm.subject_new, q.subject)` で統一表示する
+- `glossary` — ヒントに使う用語集 (`term`・`reading`・`meaning`)
+  - 正本はリポジトリの外にある Markdown の表
+  - `.venv\Scripts\python.exe converter/import_glossary.py <用語集のパス>` で、中身をまるごと入れ替える
+  - 1 文字の用語は入れない
 
-**ルーター** (`routers/`) : `questions.py`、`sessions.py`、`history.py`、`stats.py`、`recommend.py`、`link_preview.py`。各ファイルは FastAPI の `APIRouter` として `main.py` に登録される。
+**ルーター** (`routers/`) : `questions.py`、`sessions.py`、`history.py`、`stats.py`、`recommend.py`、`link_preview.py`、`glossary.py`。各ファイルは FastAPI の `APIRouter` として `main.py` に登録される。
 
 ## ディレクトリ構成
 
@@ -105,6 +110,10 @@ JSON ファイルは `data/json/{回}th/` 以下に配置される。AI精査後
 ## 重要なパターン
 
 - **科目マッピングは常に必要**: 問題レコードには旧カリキュラムの科目名が格納されている。フロントエンド向けのクエリはすべて `subject_mapping` を JOIN し、新旧カリキュラムの科目を統一表示する必要がある。
+- **ヒントを使った解答は正解率に入れない**: 正解率・解く時間の平均・苦手順 (`weak`)・おすすめは、`used_hint = 1` の解答を分子からも分母からも外す
+  - 条件は `db.py` の `NO_HINT` を使う
+  - 間違いのみ (`wrong_only`) には、ヒントありで正解した問題も入れる
+  - 総解答数は、ヒントありも含める
 - **`curriculum` フィールド**: `questions` と `history` 両方に存在する。値は `'old'` (2024年以前) または `'new'` (2024年以降) 。絞り込みや統計では別々に扱う。
 - **問題取得モード**: `questions.py` のクエリパラメータ `mode` で切り替える — `subject` (科目別) 、`random` (ランダム) 、`wrong_only` (間違いのみ) 、`edition` (回別) 、`weak` (正答率低順) 、`rare` (未出題・少ない順) 、`needs_check` (要確認の印がある問題) 、`unreviewed` (未確認の問題) 。
 - **解く時間を計るか**: セッションの `config.timed` で決まる。設定の画面ではチェックボックス (初期値は模擬受験 `edition` だけオン) 、URL (`quiz.html?ids=...`・`quiz.html?mode=...`) から始めるときは `timed` パラメータがあるときだけ計る (値は見ない)。

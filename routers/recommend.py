@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from db import get_db
+from db import NO_HINT, get_db
 
 router = APIRouter(prefix="/api", tags=["recommend"])
 
@@ -31,14 +31,16 @@ def get_recommendation():
                 "reason": f"おすすめを生成するには {RECOMMEND_MIN_ANSWERS} 問以上の解答履歴が必要です（現在 {total} 問）",
             }
 
+        # 正解率は、ヒントありの解答を外して出す (#26)。解答数の下限 (total) は、ヒントありも含める
         rows = conn.execute(
-            """SELECT COALESCE(sm.subject_new, h.subject) AS subject,
+            f"""SELECT COALESCE(sm.subject_new, h.subject) AS subject,
                       COUNT(*) as total,
                       SUM(is_correct) as correct,
                       ROUND(SUM(is_correct) * 100.0 / COUNT(*), 1) as accuracy,
                       MAX(answered_at) as last_studied
                FROM history h
                LEFT JOIN subject_mapping sm ON h.subject = sm.subject_old
+               WHERE {NO_HINT}
                GROUP BY COALESCE(sm.subject_new, h.subject)
                ORDER BY accuracy ASC, last_studied ASC
                LIMIT 3"""
