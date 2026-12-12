@@ -289,7 +289,12 @@
 
       <!-- 事例文 -->
       <div class="case-box hidden" id="case-text"></div>
-      <div class="q-hint" id="q-hint"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem">
+        <div class="q-hint" id="q-hint"></div>
+        <button class="btn btn-secondary btn-sm btn-hint" id="btn-hint" onclick="toggleHint()"
+                title="問題に出てくる用語に下線を出します。解く前に押すと「ヒントあり」として記録します">💡 ヒント</button>
+      </div>
+      <div class="hint-msg hidden" id="hint-msg"></div>
 
       <!-- 選択肢 -->
       <div class="options" id="options"></div>
@@ -312,6 +317,9 @@
       </div>
     </div>
   </div>
+
+  <!-- 用語のポップアップ (#26)。1 つを使い回す -->
+  <div class="term-pop hidden" id="term-pop"></div>
 
   <!-- 結果画面 -->
   <div id="screen-result" class="hidden">

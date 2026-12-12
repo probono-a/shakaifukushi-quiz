@@ -67,6 +67,9 @@ const state = {
   config: {},
   questionStartTime: null,  // 問題表示時刻（ms）
   awayFrom: null,        // 解く前に前の問題へ戻った時刻 (ms)。戻っていた時間は解く時間に入れない
+  hintUsed: false,       // いま解いている問題で、解く前にヒントを使ったか (#26)
+  hintOn: false,         // 表示している問題で、用語の下線を出しているか
+  hintTerms: {},         // 問題 ID → その問題に出てくる用語の一覧 (API から 1 回だけ取る)
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -260,6 +263,7 @@ function renderQuestion() {
   state.awayFrom = null;
   state.selected = [];
   state.answered = false;
+  state.hintUsed = false;
   state.view = state.idx;
   renderView();
 }
@@ -294,29 +298,28 @@ function renderView(byNav = false) {
 
   // 事例文
   const caseEl = document.getElementById('case-text');
-  if (q.case_text) {
-    caseEl.textContent = q.case_text;
-    caseEl.classList.remove('hidden');
-  } else {
-    caseEl.classList.add('hidden');
-  }
+  caseEl.classList.toggle('hidden', !q.case_text);
 
   // 問題文 (終わりの注釈は分けて、小さく出す)
-  const { body, note } = splitNote(q.question_text);
-  document.getElementById('q-text').textContent = body;
+  const { note } = splitNote(q.question_text);
   const noteEl = document.getElementById('q-note');
   noteEl.textContent = note;
   noteEl.classList.toggle('hidden', !note);
   document.getElementById('q-hint').textContent =
     q.is_multiple ? '2 つ選んでください（選んだ瞬間に判定）' : '1 つ選んでください';
 
-  // 選択肢
+  // 選択肢 (文は renderTermTexts() で入れる)
   const optWrap = document.getElementById('options');
-  optWrap.innerHTML = q.options.map((opt, i) => `
+  optWrap.innerHTML = q.options.map((_, i) => `
     <div class="option" data-idx="${i + 1}" onclick="selectOption(this, ${i + 1})">
       <div class="opt-num">${i + 1}</div>
-      <div class="opt-text">${opt}</div>
+      <div class="opt-text"></div>
     </div>`).join('');
+
+  // ヒント (用語の下線) は、問題を移るたびに消す
+  state.hintOn = false;
+  renderTermTexts(q);
+  document.getElementById('hint-msg').classList.add('hidden');
 
   renderReviewBadge(q);
   renderCheckBadge(q);
@@ -341,6 +344,93 @@ function updateNavButtons() {
   next.textContent = state.view < state.idx || state.idx + 1 < state.questions.length
     ? '次の問題 →' : '結果を見る';
 }
+
+/* ── ヒント (用語集の下線とポップアップ、#26) ── */
+
+// 文をエスケープし、用語に下線の <span> を付けた HTML を返す。
+// terms は長い順に並んでいる。前から 1 文字ずつ見て、長い用語から先に取るので、
+// 「愛着行動」の中の「愛着」には別の下線が付かない
+function markTerms(text, terms) {
+  let html = '';
+  let i = 0;
+  while (i < text.length) {
+    const t = terms.find(t => text.startsWith(t.term, i));
+    if (t) {
+      html += `<span class="term" data-term="${escapeHtml(t.term)}">${escapeHtml(t.term)}</span>`;
+      i += t.term.length;
+    } else {
+      html += escapeHtml(text[i]);
+      i++;
+    }
+  }
+  return html;
+}
+
+// 問題文・事例・選択肢の文を入れる。下線を出しているときだけ、用語に下線を付ける。
+// 選択肢の正誤の色などを消さないよう、文の要素の中身だけを入れ替える
+function renderTermTexts(q) {
+  const terms = state.hintOn ? (state.hintTerms[q.id] || []) : [];
+  const put = (el, text) => {
+    if (terms.length) el.innerHTML = markTerms(text, terms);
+    else el.textContent = text;
+  };
+  put(document.getElementById('q-text'), splitNote(q.question_text).body);
+  if (q.case_text) put(document.getElementById('case-text'), q.case_text);
+  document.querySelectorAll('#options .opt-text').forEach((el, i) => put(el, q.options[i]));
+  document.getElementById('btn-hint').classList.toggle('active', state.hintOn);
+  document.getElementById('term-pop').classList.add('hidden');  // 下線を描き直すと mouseout が来ないため
+}
+
+async function toggleHint() {
+  const q = state.questions[state.view];
+  const msg = document.getElementById('hint-msg');
+  if (!state.hintOn && !state.hintTerms[q.id]) {
+    try {
+      state.hintTerms[q.id] = await API.get(`/api/questions/${encodeURIComponent(q.id)}/glossary`);
+    } catch (e) {
+      console.error(e);
+      alert('用語集を読めませんでした: ' + e.message);
+      return;
+    }
+    if (state.questions[state.view] !== q) return;  // 待っている間に問題を移った
+  }
+  state.hintOn = !state.hintOn;
+  const empty = state.hintOn && !state.hintTerms[q.id].length;
+  // 解く前に下線を出したら「ヒントあり」。用語が無く、何も見ていないときは数えない。
+  // 解いたあと・戻った問題では記録を変えない
+  if (state.hintOn && !empty && state.view === state.idx && !state.answered) state.hintUsed = true;
+  msg.textContent = empty ? 'この問題に用語集の用語はありません' : '';
+  msg.classList.toggle('hidden', !empty);
+  renderTermTexts(q);
+}
+
+// 下線の用語にマウスを乗せると、読みと意味を出す。ポップアップは 1 つを使い回す
+function showTermPopup(span) {
+  const q = state.questions[state.view];
+  const t = (state.hintTerms[q.id] || []).find(t => t.term === span.dataset.term);
+  if (!t) return;
+  const pop = document.getElementById('term-pop');
+  pop.innerHTML = `<div class="term-pop-head">${escapeHtml(t.term)}`
+    + (t.reading ? ` <span class="term-pop-reading">${escapeHtml(t.reading)}</span>` : '')
+    + `</div><div>${escapeHtml(t.meaning || '')}</div>`;
+  pop.classList.remove('hidden');
+  const r = span.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  // 下に出す。はみ出すときは上に出す
+  const below = r.bottom + 6;
+  const top = below + pop.offsetHeight > window.innerHeight - 8 ? r.top - pop.offsetHeight - 6 : below;
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+}
+
+document.addEventListener('mouseover', e => {
+  const span = e.target.closest?.('.term');
+  if (span) showTermPopup(span);
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest?.('.term')) document.getElementById('term-pop')?.classList.add('hidden');
+});
 
 /* ── 選択肢クリック ── */
 function selectOption(el, num) {
@@ -390,9 +480,10 @@ function judgeAnswer() {
     edition: q.edition,
     time_sec,
     selected_options: state.selected,
+    used_hint: state.hintUsed,
   }).catch(console.error);
 
-  state.answers.push({ questionId: q.id, isCorrect, selected: [...state.selected] });
+  state.answers.push({ questionId: q.id, isCorrect, selected: [...state.selected], usedHint: state.hintUsed });
 
   renderFeedback(q, state.selected, isCorrect);
   updateNavButtons();
@@ -573,20 +664,25 @@ async function finishSession() {
 }
 
 /* ── 結果画面 ── */
+// 正解率は、ヒントありの解答を外して出す (#26)
 function renderResult() {
-  const total   = state.answers.length;
-  const correct = state.answers.filter(a => a.isCorrect).length;
+  const scored  = state.answers.filter(a => !a.usedHint);
+  const hinted  = state.answers.length - scored.length;
+  const total   = scored.length;
+  const correct = scored.filter(a => a.isCorrect).length;
   const pct     = total ? Math.round(correct * 100 / total) : 0;
 
   // スコアは 0 から始める
   const scoreEl = document.getElementById('res-score');
   scoreEl.textContent = '0%';
   scoreEl.className = 'result-num';
-  document.getElementById('res-label').textContent = `${correct} / ${total} 問正解`;
+  document.getElementById('res-label').textContent = `${correct} / ${total} 問正解`
+    + (hinted ? ` (ヒントを使った ${hinted} 問は除く)` : '');
 
   // 科目別集計（テーブルは非表示で準備）
   const bySubj = {};
   state.answers.forEach((a, i) => {
+    if (a.usedHint) return;
     const q = state.questions[i];
     const subj = q.subject_display || q.subject;
     if (!bySubj[subj]) bySubj[subj] = { total: 0, correct: 0 };

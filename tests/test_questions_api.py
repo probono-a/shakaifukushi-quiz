@@ -229,3 +229,38 @@ def test_put_null_clears_note(client):
     qid = create(client, needs_check=True, check_note="理由")
     client.put(f"/api/questions/{qid}", json=body(check_note=None))
     assert check(client, qid) == (1, None)
+
+
+# ── ヒントを使った解答 (#26) ──
+
+def post_history(client, qid, correct, hint=False):
+    r = client.post("/api/history", json={
+        "session_id": "s1", "question_id": qid, "is_correct": correct,
+        "subject": "現代社会と福祉", "curriculum": "old", "edition": 35, "used_hint": hint,
+    })
+    assert r.status_code == 201, r.text
+
+
+def test_wrong_only_includes_questions_answered_correctly_with_hint(client):
+    q_wrong = create(client, question_number=1)
+    q_hint = create(client, question_number=2)
+    q_ok = create(client, question_number=3)
+    post_history(client, q_wrong, correct=False)
+    post_history(client, q_hint, correct=True, hint=True)
+    post_history(client, q_ok, correct=True)
+    ids = {q["id"] for q in client.get("/api/questions", params={"mode": "wrong_only"}).json()}
+    assert ids == {q_wrong, q_hint}
+
+
+def test_weak_uses_only_answers_without_hint(client):
+    q_weak = create(client, question_number=1)
+    q_hint = create(client, question_number=2)
+    for correct in (True, False, False):
+        post_history(client, q_weak, correct)
+    # ヒントありの不正解を除くと、ヒントなしは 3 回とも正解なので苦手ではない
+    for correct in (True, True, True):
+        post_history(client, q_hint, correct)
+    for _ in range(3):
+        post_history(client, q_hint, False, hint=True)
+    ids = [q["id"] for q in client.get("/api/questions", params={"mode": "weak"}).json()]
+    assert ids == [q_weak]

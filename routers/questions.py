@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Body, HTTPException
 from pydantic import BaseModel, StrictBool, StrictStr
 
 
-from db import get_db
+from db import NO_HINT, get_db
 
 router = APIRouter(prefix="/api", tags=["questions"])
 
@@ -132,6 +132,7 @@ def get_questions(
                     FROM (
                         SELECT question_id
                         FROM history
+                        WHERE {NO_HINT}  -- ヒントありの解答は、正解率に入れない (#26)
                         GROUP BY question_id
                         HAVING COUNT(*) >= {WEAK_MIN_ATTEMPTS}
                            AND ROUND(SUM(is_correct) * 100.0 / COUNT(*), 1) < 100
@@ -192,8 +193,10 @@ def get_questions(
             return [_parse_question(r) for r in rows]
 
         if mode == "wrong_only":
+            # 不正解がある問題に、ヒントありで正解した問題も足す
+            # (ヒントなしでは、まだ正解していないかもしれないため。#26)
             wrong_rows = conn.execute(
-                "SELECT DISTINCT question_id FROM history WHERE is_correct = 0"
+                f"SELECT DISTINCT question_id FROM history WHERE is_correct = 0 OR NOT {NO_HINT}"
             ).fetchall()
             wrong_ids = [r["question_id"] for r in wrong_rows]
             if not wrong_ids:
