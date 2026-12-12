@@ -668,6 +668,7 @@ async function finishSession() {
 function renderResult() {
   const scored  = state.answers.filter(a => !a.usedHint);
   const hinted  = state.answers.length - scored.length;
+  const hintedCorrect = state.answers.filter(a => a.usedHint && a.isCorrect).length;
   const total   = scored.length;
   const correct = scored.filter(a => a.isCorrect).length;
   const pct     = total ? Math.round(correct * 100 / total) : 0;
@@ -677,7 +678,7 @@ function renderResult() {
   scoreEl.textContent = '0%';
   scoreEl.className = 'result-num';
   document.getElementById('res-label').textContent = `${correct} / ${total} 問正解`
-    + (hinted ? ` (ヒントを使った ${hinted} 問は除く)` : '');
+    + (hinted ? ` (ヒントを使った ${hinted} 問は除く: ${hintedCorrect} / ${hinted} 問正解)` : '');
 
   // 科目別集計（テーブルは非表示で準備）
   const bySubj = {};
