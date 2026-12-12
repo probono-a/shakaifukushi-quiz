@@ -1,0 +1,76 @@
+"""ヒントを使った解答の数え方 (#26)"""
+from db import get_db
+
+
+def answer(client, qid="35_1", correct=True, hint=None, session="s1", time_sec=10):
+    body = {
+        "session_id": session, "question_id": qid, "is_correct": correct,
+        "subject": "現代社会と福祉", "curriculum": "old", "edition": 35, "time_sec": time_sec,
+    }
+    if hint is not None:
+        body["used_hint"] = hint
+    r = client.post("/api/history", json=body)
+    assert r.status_code == 201, r.text
+
+
+def set_last_used_hint_null():
+    """used_hint の列を足す前の履歴を作る"""
+    with get_db() as conn:
+        conn.execute("UPDATE history SET used_hint = NULL WHERE id = (SELECT MAX(id) FROM history)")
+        conn.commit()
+
+
+def test_hint_answers_are_left_out_of_accuracy_and_time(client):
+    answer(client, correct=True, time_sec=10)
+    answer(client, correct=False, time_sec=20)
+    answer(client, correct=True, hint=True, time_sec=100)
+    answer(client, correct=False, hint=True, time_sec=100)
+    o = client.get("/api/stats").json()["overall"]
+    assert o["total"] == 4
+    assert o["scored"] == 2
+    assert o["correct"] == 1
+    assert o["accuracy"] == 50.0
+    assert o["avg_time_sec"] == 15.0
+
+
+def test_null_used_hint_counts_as_no_hint(client):
+    answer(client, correct=True)
+    set_last_used_hint_null()
+    stats = client.get("/api/stats").json()
+    assert stats["overall"]["accuracy"] == 100.0
+    assert stats["hint_breakdown"]["no_hint_correct"] == 1
+
+
+def test_hint_breakdown(client):
+    answer(client, correct=True)
+    answer(client, correct=True, hint=True)
+    answer(client, correct=True, hint=True)
+    answer(client, correct=False, hint=True)
+    answer(client, correct=False)
+    answer(client, correct=False)
+    answer(client, correct=False)
+    assert client.get("/api/stats").json()["hint_breakdown"] == {
+        "no_hint_correct": 1, "hint_correct": 2, "hint_wrong": 1, "no_hint_wrong": 3,
+    }
+
+
+def test_session_accuracy_leaves_out_hint_answers(client):
+    for _ in range(2):
+        client.post("/api/sessions", json={"mode": "random", "config": {}})
+    sessions = [s["id"] for s in client.get("/api/stats").json()["recent_sessions"]]
+    a, b = sessions
+    answer(client, correct=True, session=a)
+    answer(client, correct=False, hint=True, session=a)
+    answer(client, correct=True, hint=True, session=b)
+    by_id = {s["id"]: s for s in client.get("/api/stats").json()["recent_sessions"]}
+    assert by_id[a]["answered_count"] == 2
+    assert by_id[a]["accuracy"] == 100.0
+    assert by_id[b]["answered_count"] == 1
+    assert by_id[b]["accuracy"] is None  # ヒントなしの解答が無い
+
+
+def test_by_subject_leaves_out_hint_answers(client):
+    answer(client, correct=True)
+    answer(client, correct=False, hint=True)
+    subj = client.get("/api/stats").json()["by_subject"]
+    assert [(s["total"], s["correct"], s["accuracy"]) for s in subj] == [(1, 1, 100.0)]

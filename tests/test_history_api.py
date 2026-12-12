@@ -75,7 +75,37 @@ def test_selected_options_omitted_is_null(client):
 def test_export_has_selected_options_column(client):
     post_answer(client, selected_options=[3, 1])
     post_answer(client)
+    rows = export_rows(client)
+    col = rows[0].index("選んだ選択肢")
+    assert sorted(row[col] for row in rows[1:]) == ["", "1,3"]
+
+
+def export_rows(client):
     r = client.get("/api/history/export")
-    rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
-    assert rows[0][-1] == "選んだ選択肢"
-    assert sorted(row[-1] for row in rows[1:]) == ["", "1,3"]
+    return list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+
+
+# ── ヒント (#26) ──
+
+def saved_used_hint():
+    with get_db() as conn:
+        return [r["used_hint"] for r in conn.execute("SELECT used_hint FROM history ORDER BY id")]
+
+
+def test_used_hint_is_saved_and_defaults_to_0(client):
+    post_answer(client, used_hint=True)
+    post_answer(client, used_hint=False)
+    post_answer(client)
+    assert saved_used_hint() == [1, 0, 0]
+
+
+def test_export_has_hint_column(client):
+    post_answer(client, used_hint=True)
+    post_answer(client)
+    with get_db() as conn:  # この列を足す前の履歴
+        conn.execute("UPDATE history SET used_hint = NULL WHERE id = 2")
+        conn.commit()
+    post_answer(client, used_hint=False)
+    rows = export_rows(client)
+    assert rows[0][-1] == "ヒント"
+    assert sorted(row[-1] for row in rows[1:]) == ["", "あり", "なし"]
