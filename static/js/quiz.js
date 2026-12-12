@@ -58,13 +58,15 @@ function renderBookmarkLinks(links, container) {
 const state = {
   sessionId: null,
   questions: [],
-  idx: 0,
-  answers: [],           // [{questionId, isCorrect, selected}]
+  idx: 0,                // いま解いている問題の番号
+  view: 0,               // 表示している問題の番号。前の問題に戻っている間は idx より小さい (#27)
+  answers: [],           // [{questionId, isCorrect, selected}]。answers[i] は questions[i] の解答
   selected: [],          // 現在の問題で選んだ選択肢番号
   answered: false,
   mode: null,
   config: {},
   questionStartTime: null,  // 問題表示時刻（ms）
+  awayFrom: null,        // 解く前に前の問題へ戻った時刻 (ms)。戻っていた時間は解く時間に入れない
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -251,19 +253,32 @@ function splitNote(text) {
   };
 }
 
+// state.idx の問題を解き始める
 function renderQuestion() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
   SoundManager.play('start');
   state.questionStartTime = Date.now();
-  const q = state.questions[state.idx];
-  const total = state.questions.length;
+  state.awayFrom = null;
   state.selected = [];
   state.answered = false;
+  state.view = state.idx;
+  renderView();
+}
 
-  // プログレス
+// state.view の問題を描く。解いた問題は解いたあとの画面 (見るだけ)、まだなら解く前の画面で描く。
+// 効果音・時間・履歴には触れない (前の問題に戻る・帰ってくるときにも呼ぶため)。
+// byNav は、前・次のボタンで移ってきたとき true。回答の確定した問題なら「見返し中」と出す
+// (解いた直後の画面・解く前の問題には出さない)
+function renderView(byNav = false) {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const q = state.questions[state.view];
+  const total = state.questions.length;
+
+  // プログレス (バーは解いている問題の位置のまま)
   const pct = (state.idx / total) * 100;
   document.getElementById('progress-fill').style.width = pct + '%';
-  document.getElementById('progress-text').textContent = `${state.idx + 1} / ${total}`;
+  const reviewing = byNav && !!state.answers[state.view];
+  document.getElementById('progress-text').textContent =
+    `${state.view + 1} / ${total}` + (reviewing ? ' (見返し中)' : '');
 
   // メタ情報
   document.getElementById('q-meta').innerHTML = [
@@ -306,14 +321,30 @@ function renderQuestion() {
   renderReviewBadge(q);
   renderCheckBadge(q);
 
-  // フィードバック非表示
-  document.getElementById('feedback').classList.add('hidden');
-  document.getElementById('btn-next').classList.add('hidden');
+  const ans = state.answers[state.view];
+  if (ans) {
+    renderFeedback(q, ans.selected, ans.isCorrect);
+  } else {
+    // 解く前。前の問題から帰ってきたときは、選びかけの選択肢 (2 つ選ぶ問題) を戻す
+    document.getElementById('feedback').classList.add('hidden');
+    state.selected.forEach(n =>
+      optWrap.querySelector(`.option[data-idx="${n}"]`)?.classList.add('selected'));
+  }
+  updateNavButtons();
+}
+
+/* ── 前の問題・次の問題のボタン ── */
+function updateNavButtons() {
+  document.getElementById('btn-prev').classList.toggle('hidden', state.view === 0);
+  const next = document.getElementById('btn-next');
+  next.classList.toggle('hidden', !state.answers[state.view]);
+  next.textContent = state.view < state.idx || state.idx + 1 < state.questions.length
+    ? '次の問題 →' : '結果を見る';
 }
 
 /* ── 選択肢クリック ── */
 function selectOption(el, num) {
-  if (state.answered) return;
+  if (state.answered || state.view !== state.idx) return;  // 戻った問題は見るだけ
   const q = state.questions[state.idx];
 
   if (q.is_multiple) {
@@ -343,19 +374,42 @@ function judgeAnswer() {
   const selected = [...state.selected].sort().join(',');
   const isCorrect = correct === selected;
 
+  // 効果音
+  SoundManager.play(isCorrect ? 'correct' : 'wrong');
+
+  // 履歴を記録。計らないセッションでは time_sec を null にし、ダッシュボードの平均から外す
+  const time_sec = state.config.timed && state.questionStartTime
+    ? Math.round((Date.now() - state.questionStartTime) / 100) / 10  // 0.1秒単位
+    : null;
+  API.post('/api/history', {
+    session_id: state.sessionId,
+    question_id: q.id,
+    is_correct: isCorrect,
+    subject: q.subject,
+    curriculum: q.curriculum,
+    edition: q.edition,
+    time_sec,
+    selected_options: state.selected,
+  }).catch(console.error);
+
+  state.answers.push({ questionId: q.id, isCorrect, selected: [...state.selected] });
+
+  renderFeedback(q, state.selected, isCorrect);
+  updateNavButtons();
+}
+
+/* 解いたあとの画面 (選択肢の正誤の色・解説など) を描く。記録はしない */
+function renderFeedback(q, selected, isCorrect) {
   // 選択肢に正誤クラスを付与
   document.querySelectorAll('.option').forEach(o => {
     const idx = Number(o.dataset.idx);
     o.classList.add('disabled');
     if (q.correct_options.map(Number).includes(idx)) {
-      o.classList.add(state.selected.includes(idx) ? 'correct' : 'reveal-correct');
-    } else if (state.selected.includes(idx) && !isCorrect) {
+      o.classList.add(selected.includes(idx) ? 'correct' : 'reveal-correct');
+    } else if (selected.includes(idx) && !isCorrect) {
       o.classList.add('wrong');
     }
   });
-
-  // 効果音
-  SoundManager.play(isCorrect ? 'correct' : 'wrong');
 
   // フィードバック
   const fb = document.getElementById('feedback');
@@ -386,27 +440,6 @@ function judgeAnswer() {
 
   renderCheckNote(q);
   renderFeedbackActions(q);
-
-  // 履歴を記録。計らないセッションでは time_sec を null にし、ダッシュボードの平均から外す
-  const time_sec = state.config.timed && state.questionStartTime
-    ? Math.round((Date.now() - state.questionStartTime) / 100) / 10  // 0.1秒単位
-    : null;
-  API.post('/api/history', {
-    session_id: state.sessionId,
-    question_id: q.id,
-    is_correct: isCorrect,
-    subject: q.subject,
-    curriculum: q.curriculum,
-    edition: q.edition,
-    time_sec,
-    selected_options: state.selected,
-  }).catch(console.error);
-
-  state.answers.push({ questionId: q.id, isCorrect, selected: state.selected });
-
-  document.getElementById('btn-next').classList.remove('hidden');
-  document.getElementById('btn-next').textContent =
-    state.idx + 1 < state.questions.length ? '次の問題 →' : '結果を見る';
 }
 
 /* ── 確認状態 (未確認バッジ・確認済みにするボタン) ── */
@@ -490,10 +523,10 @@ function updateQuestionReviewStatus(id, isReviewed, check) {
     target.needs_check = check.needs_check ? 1 : 0;
     target.check_note = check.check_note ?? null;
   }
-  if (state.questions[state.idx] !== target) return;
+  if (state.questions[state.view] !== target) return;  // 前の問題に戻っている間は、その問題 (#27)
   renderReviewBadge(target);
   renderCheckBadge(target);
-  if (state.answered) {
+  if (state.answers[state.view]) {
     renderCheckNote(target);
     renderFeedbackActions(target);
   }
@@ -501,7 +534,24 @@ function updateQuestionReviewStatus(id, isReviewed, check) {
 
 /* ── 次へ ── */
 document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn-prev')?.addEventListener('click', () => {
+    if (state.view === 0) return;
+    // 解く前に戻るときは、計るのを止める
+    if (state.view === state.idx && !state.answered) state.awayFrom = Date.now();
+    state.view--;
+    renderView(true);
+  });
   document.getElementById('btn-next')?.addEventListener('click', async () => {
+    if (state.view < state.idx) {
+      // 見返し中は 1 問ずつ進む。解く前の問題に帰ってきたら、続きから計る
+      state.view++;
+      if (state.view === state.idx && state.awayFrom !== null) {
+        if (state.questionStartTime) state.questionStartTime += Date.now() - state.awayFrom;
+        state.awayFrom = null;
+      }
+      renderView(true);
+      return;
+    }
     state.idx++;
     if (state.idx < state.questions.length) {
       renderQuestion();
