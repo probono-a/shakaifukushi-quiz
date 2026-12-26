@@ -126,16 +126,20 @@ def get_stats():
             "hint_wrong": breakdown["hint_wrong"] or 0,
             "no_hint_wrong": breakdown["no_hint_wrong"] or 0,
         },
-        "by_subject": [
-            {
-                "subject": r["subject"],
-                "total": r["total"],
-                "correct": r["correct"],
-                "accuracy": accuracy(r["correct"], r["total"]),
-                "avg_time_sec": r["avg_time_sec"],
-            }
-            for r in subject_rows
-        ],
+        # 正答率の低い順 (同じなら解いた数の多い順)。グラフはこの順に上から並ぶ
+        "by_subject": sorted(
+            (
+                {
+                    "subject": r["subject"],
+                    "total": r["total"],
+                    "correct": r["correct"],
+                    "accuracy": accuracy(r["correct"], r["total"]),
+                    "avg_time_sec": r["avg_time_sec"],
+                }
+                for r in subject_rows
+            ),
+            key=lambda s: (s["accuracy"], -s["total"]),
+        ),
         "daily_trend": [
             {
                 "date": r["date"],
