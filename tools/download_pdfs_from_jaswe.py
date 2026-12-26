@@ -3,7 +3,7 @@ import requests
 from pathlib import Path
 
 # Base directory for downloads
-BASE_DIR = Path(r"c:\dev\probono-a\shakaifukushi-quiz\data\pdf")
+BASE_DIR = Path(__file__).resolve().parent.parent / "data" / "pdf"
 
 # Mapping of exam files to download
 # Format: { exam_id: { filename: url } }
