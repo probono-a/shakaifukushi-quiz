@@ -2,10 +2,10 @@
 from db import get_db
 
 
-def answer(client, qid="35_1", correct=True, hint=None, session="s1", time_sec=10):
+def answer(client, qid="35_1", correct=True, hint=None, session="s1", time_sec=10, subject="現代社会と福祉"):
     body = {
         "session_id": session, "question_id": qid, "is_correct": correct,
-        "subject": "現代社会と福祉", "curriculum": "old", "edition": 35, "time_sec": time_sec,
+        "subject": subject, "curriculum": "old", "edition": 35, "time_sec": time_sec,
     }
     if hint is not None:
         body["used_hint"] = hint
@@ -74,6 +74,19 @@ def test_by_subject_leaves_out_hint_answers(client):
     answer(client, correct=False, hint=True)
     subj = client.get("/api/stats").json()["by_subject"]
     assert [(s["total"], s["correct"], s["accuracy"]) for s in subj] == [(1, 1, 100.0)]
+
+
+def test_by_subject_is_sorted_by_accuracy(client):
+    """正答率の低い順、同じなら解いた数の多い順"""
+    answer(client, correct=True, subject="医学概論")
+    answer(client, correct=False, subject="社会保障")
+    for subject in ["刑事司法と福祉"] * 1 + ["高齢者福祉"] * 2:
+        answer(client, correct=True, subject=subject)
+        answer(client, correct=False, subject=subject)
+    subj = client.get("/api/stats").json()["by_subject"]
+    assert [(s["subject"], s["accuracy"], s["total"]) for s in subj] == [
+        ("社会保障", 0.0, 1), ("高齢者福祉", 50.0, 4), ("刑事司法と福祉", 50.0, 2), ("医学概論", 100.0, 1),
+    ]
 
 
 def test_weak_questions_show_new_subject_name(client):
