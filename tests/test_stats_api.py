@@ -74,3 +74,17 @@ def test_by_subject_leaves_out_hint_answers(client):
     answer(client, correct=False, hint=True)
     subj = client.get("/api/stats").json()["by_subject"]
     assert [(s["total"], s["correct"], s["accuracy"]) for s in subj] == [(1, 1, 100.0)]
+
+
+def test_weak_questions_show_new_subject_name(client):
+    """苦手問題 TOP 10 の科目は、旧カリ名を新カリ名に統一して出す"""
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO questions (id, edition, subject, question_number, question_text, options, correct_options, curriculum)
+               VALUES ('35_1', 35, '現代社会と福祉', 1, '問題文', '["a", "b"]', '[1]', 'old')"""
+        )
+        conn.commit()
+    for _ in range(3):
+        answer(client, correct=False)
+    weak = client.get("/api/stats").json()["weak_questions"]
+    assert [(w["question_id"], w["subject"], w["total"]) for w in weak] == [("35_1", "社会福祉の原理と政策", 3)]
