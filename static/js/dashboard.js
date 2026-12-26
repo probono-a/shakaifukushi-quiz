@@ -148,6 +148,17 @@ function renderExamPrediction(overall) {
 }
 
 /* ── Subject chart ── */
+const SUBJECT_FONT_SIZE = 11;
+
+// 軸のラベルに使えるのはグラフの幅の半分まで。入りきらない科目名は 2 行に分ける (分けないと名前の頭が切れる)
+function wrapSubject(name, chartWidth) {
+  const maxChars = Math.floor((chartWidth / 2 - 16) / SUBJECT_FONT_SIZE);
+  if (name.length <= maxChars) return name;
+  const paren = name.indexOf('（');
+  const cut = paren > 0 && paren <= maxChars ? paren : Math.ceil(name.length / 2);
+  return [name.slice(0, cut), name.slice(cut)];
+}
+
 function renderSubjectChart(data) {
   if (subjectChart) { subjectChart.destroy(); subjectChart = null; }
   if (!data.length) {
@@ -159,6 +170,9 @@ function renderSubjectChart(data) {
   const ctx = document.getElementById('chart-subject').getContext('2d');
 
   const hasTime = data.some(d => d.avg_time_sec != null);
+
+  // 科目名が全部出るように、科目の数に合わせて高さを伸ばす (足す分は、目盛りと凡例の高さ)
+  ctx.canvas.parentElement.style.height = `${Math.max(320, data.length * 28 + (hasTime ? 90 : 40))}px`;
   const maxTime = hasTime ? Math.max(...data.map(d => d.avg_time_sec || 0)) * 1.2 : 60;
 
   const datasets = [{
@@ -235,7 +249,8 @@ function renderSubjectChart(data) {
           grid: { display: false },
         },
         y: {
-          ticks: { color: cc.label, font: { size: 11 } },
+          ticks: { color: cc.label, font: { size: SUBJECT_FONT_SIZE }, autoSkip: false,
+                   callback(v) { return wrapSubject(this.getLabelForValue(v), this.chart.width); } },
           grid: { display: false },
         },
       },

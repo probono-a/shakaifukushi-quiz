@@ -59,10 +59,10 @@ def get_stats():
                 ORDER BY date"""
         ).fetchall()
 
-        # --- 苦手問題 TOP 10 ---
+        # --- 苦手問題 TOP 10（旧カリ名を新カリ名に統一）---
         weak_rows = conn.execute(
             f"""SELECT h.question_id,
-                       q.subject,
+                       COALESCE(sm.subject_new, q.subject) AS subject,
                        q.question_text,
                        q.edition,
                        COUNT(*) as total,
@@ -70,6 +70,7 @@ def get_stats():
                        ROUND(SUM(h.is_correct) * 100.0 / COUNT(*), 1) as accuracy
                 FROM history h
                 JOIN questions q ON h.question_id = q.id
+                LEFT JOIN subject_mapping sm ON q.subject = sm.subject_old
                 WHERE {NO_HINT}
                 GROUP BY h.question_id
                 HAVING total >= {WEAK_MIN_ATTEMPTS} AND accuracy < 100

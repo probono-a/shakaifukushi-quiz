@@ -45,17 +45,22 @@ img{max-width:100%;}
 .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;}
 .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem;}
+/* 幅が狭いときは列を減らす。minmax(0, …) は、中の表やグラフが列を押し広げないようにするため */
+@media (max-width:900px){
+  .grid-2{grid-template-columns:minmax(0,1fr);}
+  .grid-4{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 
 /* ── Header ── */
 .app-header{
   background:rgba(19,22,38,0.85);border-bottom:1px solid var(--border);
   backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;padding:0 2rem;
 }
-.header-inner{max-width:1280px;margin:0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;}
-.logo{font-size:1.05rem;font-weight:700;letter-spacing:-.02em;}
+.header-inner{max-width:1280px;margin:0 auto;min-height:60px;padding:.5rem 0;display:flex;flex-wrap:wrap;gap:.375rem 1rem;align-items:center;justify-content:space-between;}
+.logo{white-space:nowrap;font-size:1.05rem;font-weight:700;letter-spacing:-.02em;}
 .logo span{color:var(--primary);}
-.nav{display:flex;gap:.375rem;align-items:center;}
-.nav-link{padding:.45rem .9rem;border-radius:var(--radius);color:var(--text-2);font-size:.875rem;font-weight:500;transition:all var(--tr);}
+.nav{display:flex;flex-wrap:wrap;gap:.375rem;align-items:center;}
+.nav-link{white-space:nowrap;padding:.45rem .9rem;border-radius:var(--radius);color:var(--text-2);font-size:.875rem;font-weight:500;transition:all var(--tr);}
 .nav-link:hover,.nav-link.active{background:var(--primary-dim);color:var(--primary);}
 
 /* ── Main ── */
