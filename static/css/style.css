@@ -42,10 +42,10 @@ img{max-width:100%;}
 
 /* ── Layout ── */
 .container{max-width:1280px;margin:0 auto;padding:0 2rem;}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem;}
 .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;}
-.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1.25rem;}
-/* 幅が狭いときは列を減らす。minmax(0, …) は、中の表やグラフが列を押し広げないようにするため */
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem;}
+/* 幅が狭いときは列を減らす。minmax(0, …) は、中の表やグラフが列を押し広げないようにするため (1fr だけだと、幅を変えたときにグラフが縮まない) */
 @media (max-width:900px){
   .grid-2{grid-template-columns:minmax(0,1fr);}
   .grid-4{grid-template-columns:repeat(2,minmax(0,1fr));}
