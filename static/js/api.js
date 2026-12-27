@@ -69,3 +69,14 @@ const MODE_LABEL = {
   needs_check: '要確認',
   unreviewed: '未確認',
 };
+
+// 回の表示。100 より大きい回は、自分で作った想定問題 (#39、境目は db.py の MOCK_EDITION_BASE と同じ)
+function editionLabel(edition) {
+  return edition > 100 ? `第 ${edition - 100} 回想定` : `第 ${edition} 回`;
+}
+
+/** 正答率のバッジ。ヒントなしの解答が無いセッションは null で「—」(#26) */
+function accuracyBadge(pct) {
+  if (pct === null) return '<span class="text-muted">—</span>';
+  return `<span class="badge ${pct >= 60 ? 'bd-success' : pct >= 40 ? 'bd-warning' : 'bd-danger'}">${pct}%</span>`;
+}

@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from db import NO_HINT, get_db
+from routers.sessions import fetch_sessions
 
 router = APIRouter(prefix="/api", tags=["stats"])
 
@@ -79,21 +80,7 @@ def get_stats():
         ).fetchall()
 
         # --- 直近のセッション履歴（10 件）---
-        session_rows = conn.execute(
-            f"""SELECT s.id,
-                       s.mode,
-                       s.started_at,
-                       s.ended_at,
-                       s.config,
-                       COUNT(h.id) as answered_count,
-                       SUM(CASE WHEN h.id IS NOT NULL AND {NO_HINT} THEN 1 ELSE 0 END) as scored_count,
-                       SUM(CASE WHEN {NO_HINT} THEN h.is_correct ELSE 0 END) as correct_count
-                FROM sessions s
-                LEFT JOIN history h ON s.id = h.session_id
-                GROUP BY s.id
-                ORDER BY s.started_at DESC
-                LIMIT 10"""
-        ).fetchall()
+        recent_sessions = fetch_sessions(conn, limit=10)
 
         # --- カリキュラム別正答率 ---
         curriculum_rows = conn.execute(
@@ -165,23 +152,7 @@ def get_stats():
             }
             for r in weak_rows
         ],
-        "recent_sessions": [
-            {
-                "id": r["id"],
-                "mode": r["mode"],
-                "started_at": r["started_at"],
-                "ended_at": r["ended_at"],
-                "answered_count": r["answered_count"] or 0,
-                "scored_count": r["scored_count"] or 0,
-                "correct_count": r["correct_count"] or 0,
-                # ヒントなしの解答が無いセッションは、正答率を出さない (画面では「—」)
-                "accuracy": (
-                    accuracy(r["correct_count"] or 0, r["scored_count"])
-                    if r["scored_count"] else None
-                ),
-            }
-            for r in session_rows
-        ],
+        "recent_sessions": recent_sessions,
         "by_curriculum": [
             {
                 "curriculum": r["curriculum"],

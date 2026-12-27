@@ -34,7 +34,7 @@ DB のパスは `db.py` の `get_db_path()` だけが決める。環境変数 `Q
 
 **バックエンド**: FastAPI (`main.py`) が `/api/` 以下の REST API を提供し、`static/` ディレクトリをフロントエンドとしてマウントする。
 
-**フロントエンド**: バニラ JS + HTML — ビルドステップなし。`static/index.html` がダッシュボード、`static/quiz.html` がクイズ画面。共通リソースとして `static/css/style.css` と `static/js/` (`api.js`、`theme.js`、`sound.js`) を使用。
+**フロントエンド**: バニラ JS + HTML — ビルドステップなし。`static/index.html` がダッシュボード、`static/quiz.html` がクイズ画面、`static/session.html` がセッションの詳細 (`?id=<セッション ID>`)。共通リソースとして `static/css/style.css` と `static/js/` (`api.js`、`theme.js`、`sound.js`) を使用。
 
 **データベース**: `data/quiz.db` (SQLite、git 管理外) 。テーブル作成・列の移行・初期データは `db.py` の `init_db()` に集約され、`main.py` の起動時と `import_json.py` の実行時に呼ばれる。  
 **主要テーブル：**
@@ -115,7 +115,7 @@ JSON ファイルは `data/json/{回}th/` 以下に配置される。AI精査後
   - 間違いのみ (`wrong_only`) には、ヒントありで正解した問題も入れる
   - 総解答数は、ヒントありも含める
 - **想定問題は `edition` が 100 より大きい**: 自分で作った問題で、139 なら「第 39 回想定」と表示する
-  - 境目は `db.py` の `MOCK_EDITION_BASE` と、`static/js/quiz.js` の `editionLabel()` の 2 か所にある
+  - 境目は `db.py` の `MOCK_EDITION_BASE` と、`static/js/api.js` の `editionLabel()` の 2 か所にある
   - まだ解いていない (`history` に 1 件も無い) 想定問題は、回か ID を指定したときだけ出す
   - 問題を選ぶクエリを足すときは、`db.py` の `NOT_UNSOLVED_MOCK` を条件に入れる
 - **`curriculum` フィールド**: `questions` と `history` 両方に存在する。値は `'old'` (2024年以前) または `'new'` (2024年以降) 。絞り込みや統計では別々に扱う。
