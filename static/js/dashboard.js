@@ -329,23 +329,52 @@ function renderSessionTable(data) {
   const tbody = document.getElementById('session-tbody');
   if (!data.length) {
     tbody.innerHTML = '<tr><td colspan="4"><div class="empty"><div class="empty-icon">📚</div>学習を始めるとここに履歴が表示されます</div></td></tr>';
+    document.getElementById('btn-more-sessions').classList.add('hidden');
     return;
   }
-  tbody.innerHTML = data.map(s => {
-    const dt = s.started_at ? new Date(s.started_at).toLocaleString('ja-JP',
-      { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
-    // 正答率はヒントを使った解答を除く。ヒントなしの解答が無いセッションは null で「—」(#26)
-    const acc = s.accuracy === null
-      ? '<span class="text-muted">—</span>'
-      : `<span class="badge ${s.accuracy >= 60 ? 'bd-success' : s.accuracy >= 40 ? 'bd-warning' : 'bd-danger'}">${s.accuracy}%</span>`;
-    return `<tr>
-      <td>${dt}</td>
-      <td><span class="badge bd-primary">${MODE_LABEL[s.mode] || s.mode}</span></td>
-      <td class="text-muted">${s.answered_count}問</td>
-      <td>${acc}</td>
-    </tr>`;
-  }).join('');
+  tbody.innerHTML = data.map(sessionRow).join('');
+  sessionCount = data.length;
+  // 10 件に満たなければ、続きは無い
+  document.getElementById('btn-more-sessions').classList.toggle('hidden', data.length < SESSION_PAGE);
 }
+
+const SESSION_PAGE = 10;
+let sessionCount = 0;  // 「直近のセッション」に出している件数
+
+function sessionRow(s) {
+  const dt = s.started_at ? new Date(s.started_at).toLocaleString('ja-JP',
+    { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '—';
+  const url = `/session.html?id=${encodeURIComponent(s.id)}`;
+  return `<tr class="row-link" data-url="${url}">
+    <td><a href="${url}">${dt}</a></td>
+    <td><span class="badge bd-primary">${MODE_LABEL[s.mode] || escapeHtml(s.mode)}</span></td>
+    <td class="text-muted">${s.answered_count}問</td>
+    <td>${accuracyBadge(s.accuracy)}</td>
+  </tr>`;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 行のどこを押しても詳細を開く (日時のリンクは、ブラウザに任せる)
+  document.getElementById('session-tbody').addEventListener('click', e => {
+    const row = e.target.closest('.row-link');
+    if (row && !e.target.closest('a')) location.href = row.dataset.url;
+  });
+
+  const more = document.getElementById('btn-more-sessions');
+  more.addEventListener('click', async () => {
+    more.disabled = true;
+    try {
+      const res = await API.get(`/api/sessions?limit=${SESSION_PAGE}&offset=${sessionCount}`);
+      document.getElementById('session-tbody').insertAdjacentHTML('beforeend', res.sessions.map(sessionRow).join(''));
+      sessionCount += res.sessions.length;
+      more.classList.toggle('hidden', !res.sessions.length || sessionCount >= res.total);
+    } catch (e) {
+      console.error(e);
+      alert('続きを読み込めませんでした: ' + e.message);
+    }
+    more.disabled = false;
+  });
+});
 
 /* ── Curriculum badges ── */
 function renderCurriculumBadges(data) {

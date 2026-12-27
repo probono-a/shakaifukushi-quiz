@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>セッションの詳細 — 社会福祉士過去問アプリ</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <script src="/js/theme.js"></script>
+  <script src="/js/markdown.js" defer></script>
+  <script src="/js/api.js" defer></script>
+  <script src="/js/session.js" defer></script>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="logo">社会福祉士<span>過去問</span>アプリ</div>
+    <nav class="nav">
+      <a href="/" class="nav-link">📊 ダッシュボード</a>
+      <a href="/editor.html" class="nav-link">✏️ 問題入力</a>
+      <a href="/quiz.html" class="nav-link">📝 クイズ</a>
+      <button class="btn-theme" id="btn-theme" onclick="toggleTheme()" title="テーマ切り替え">☀️</button>
+    </nav>
+  </div>
+</header>
+
+<main class="quiz-wrap">
+  <div id="sess-loading" class="loading"><div class="spinner"></div>読み込み中…</div>
+  <div id="sess-error" class="card hidden"></div>
+
+  <div id="sess-main" class="hidden">
+    <div class="card gap">
+      <div class="card-title">セッションの詳細</div>
+      <div class="q-meta" id="sess-meta" style="margin-bottom:0"></div>
+      <div class="sess-actions">
+        <a class="btn btn-primary" id="btn-wrong"></a>
+        <a class="btn btn-secondary" id="btn-all"></a>
+      </div>
+    </div>
+    <p class="text-muted" style="font-size:.82rem;margin-bottom:.75rem">行を押すと、選んだ選択肢・正答・解説が開きます。</p>
+    <div id="sess-items"></div>
+  </div>
+</main>
+
+</body>
+</html>

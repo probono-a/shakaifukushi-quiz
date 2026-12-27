@@ -111,11 +111,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-// 回の表示。100 より大きい回は、自分で作った想定問題 (#39、境目は db.py の MOCK_EDITION_BASE と同じ)
-function editionLabel(edition) {
-  return edition > 100 ? `第 ${edition - 100} 回想定` : `第 ${edition} 回`;
-}
-
 /* ── Setup screen ── */
 // URL から始めると、設定の画面に戻るときに初めて準備する。2 回目からは何もしない (#20)
 let setupReady = false;

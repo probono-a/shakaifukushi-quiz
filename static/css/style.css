@@ -411,5 +411,33 @@ html[data-theme="light"] .case-box {
 }
 .btn-theme:hover { background: var(--bg-card-hover); transform: rotate(20deg); }
 
+/* 解説ブロック */
+.fb-explanation {
+  margin-top: .75rem; padding: .75rem 1rem;
+  background: rgba(251,191,36,.06);
+  border-left: 3px solid var(--warning);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: .88rem; line-height: 1.8;
+}
+.fb-explanation h3, .fb-explanation h4 { color: var(--warning); margin: .6rem 0 .2rem; font-size: .95em; }
+.fb-explanation strong { color: var(--text); }
+.fb-explanation em { color: var(--text-2); }
+.fb-explanation p { margin: .2rem 0; }
+.fb-explanation ul, .fb-explanation ol { padding-left: 1.4rem; margin: .3rem 0; }
+.fb-explanation code { background: rgba(255,255,255,.08); padding: .1rem .35rem; border-radius: 4px; font-size: .85em; }
+.fb-explanation table { border-collapse: collapse; width: 100%; font-size: .85em; margin: .5rem 0; }
+.fb-explanation th, .fb-explanation td { border: 1px solid var(--border-strong); padding: .3rem .6rem; }
+.fb-explanation th { background: rgba(255,255,255,.05); }
 
-
+/* ── セッションの詳細 (#14) ── */
+.row-link{cursor:pointer;}
+.sess-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:1.25rem;}
+.sess-item{border:1px solid var(--border);border-radius:var(--radius);background:var(--bg-card);margin-bottom:.6rem;}
+.sess-item summary{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;padding:.75rem 1rem;cursor:pointer;list-style:none;}
+.sess-item summary::-webkit-details-marker{display:none;}
+.sess-item summary:hover{background:var(--bg-card-hover);border-radius:var(--radius);}
+.sess-mark{font-weight:700;width:1.2rem;text-align:center;}
+.sess-head{flex-basis:100%;font-size:.86rem;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sess-item[open] .sess-head{display:none;}
+.sess-body{padding:.75rem 1rem 1.25rem;border-top:1px solid var(--border);}
+.sess-note{font-size:.82rem;color:var(--text-2);margin-top:.9rem;}

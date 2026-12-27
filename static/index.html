@@ -10,6 +10,7 @@
   <script src="/js/theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js" defer></script>
+  <script src="/js/markdown.js" defer></script>
   <script src="/js/api.js" defer></script>
   <script src="/js/dashboard.js" defer></script>
 </head>
@@ -159,7 +160,8 @@
             <thead><tr><th>日時</th><th>モード</th><th>問題数</th><th>正答率</th></tr></thead>
             <tbody id="session-tbody"><tr><td colspan="4"><div class="loading"><div class="spinner"></div></div></td></tr></tbody>
           </table>
-          <div style="margin-top:1.25rem;text-align:right">
+          <div style="margin-top:1.25rem;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:flex-end;align-items:center">
+            <button class="btn btn-secondary btn-sm hidden" id="btn-more-sessions" style="margin-right:auto">もっと見る</button>
             <a href="/quiz.html" class="btn btn-primary">新しいセッションを始める →</a>
           </div>
         </div>
