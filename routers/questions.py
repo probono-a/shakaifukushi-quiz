@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Body, HTTPException
 from pydantic import BaseModel, StrictBool, StrictStr
 
 
-from db import NO_HINT, get_db
+from db import MOCK_EDITION_BASE, NO_HINT, NOT_UNSOLVED_MOCK, get_db
 
 router = APIRouter(prefix="/api", tags=["questions"])
 
@@ -22,10 +22,11 @@ def _parse_question(row) -> dict:
 
 @router.get("/editions")
 def get_editions():
-    """DB に登録されているエディション（回）の一覧を返す"""
+    """DB に登録されているエディション（回）の一覧を、新しい順に返す。想定問題 (#39) は最後に置く"""
     with get_db() as conn:
         rows = conn.execute(
-            "SELECT DISTINCT edition FROM questions WHERE edition IS NOT NULL ORDER BY edition DESC"
+            f"""SELECT DISTINCT edition FROM questions WHERE edition IS NOT NULL
+                ORDER BY edition > {MOCK_EDITION_BASE}, edition DESC"""
         ).fetchall()
     return [r["edition"] for r in rows]
 
@@ -80,6 +81,8 @@ def get_questions(
         unreviewed … 人がまだ確認していない問題を回・問題番号の順
     ids:
         指定した ID の問題のみを返す（モード問わず優先）
+
+    まだ解いていない想定問題 (#39) は、ids か edition で指定したときだけ返す。
     """
     with get_db() as conn:
         if ids:
@@ -102,6 +105,8 @@ def get_questions(
                 "q.needs_check = 1" if mode == "needs_check" else "q.is_reviewed = 0"
             ]
             params: List = []
+            if mode == "unreviewed":
+                conditions.append(NOT_UNSOLVED_MOCK)
             if question_type:
                 conditions.append("q.question_type = ?")
                 params.append(question_type)
@@ -143,7 +148,7 @@ def get_questions(
             return [_parse_question(r) for r in rows]
 
         if mode == "rare":
-            conditions: List[str] = []
+            conditions: List[str] = [NOT_UNSOLVED_MOCK]
             params: List = []
 
             if subjects:
@@ -169,7 +174,7 @@ def get_questions(
             if multiple_only:
                 conditions.append("q.is_multiple = 1")
 
-            where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+            where = f"WHERE {' AND '.join(conditions)}"
             limit_clause = f"LIMIT {count}" if count else ""
 
             rows = conn.execute(
@@ -241,6 +246,8 @@ def get_questions(
             if edition is not None:
                 conditions.append("edition = ?")
                 params.append(edition)
+            else:
+                conditions.append(NOT_UNSOLVED_MOCK)
 
             if curriculum:
                 conditions.append("curriculum = ?")
@@ -253,7 +260,7 @@ def get_questions(
             if multiple_only:
                 conditions.append("q.is_multiple = 1")
 
-            where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+            where = f"WHERE {' AND '.join(conditions)}"
             rows = conn.execute(
                 f"""SELECT q.*,
                            COALESCE(

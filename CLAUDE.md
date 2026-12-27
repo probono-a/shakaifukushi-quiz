@@ -114,6 +114,10 @@ JSON ファイルは `data/json/{回}th/` 以下に配置される。AI精査後
   - 条件は `db.py` の `NO_HINT` を使う
   - 間違いのみ (`wrong_only`) には、ヒントありで正解した問題も入れる
   - 総解答数は、ヒントありも含める
+- **想定問題は `edition` が 100 より大きい**: 自分で作った問題で、139 なら「第 39 回想定」と表示する
+  - 境目は `db.py` の `MOCK_EDITION_BASE` と、`static/js/quiz.js` の `editionLabel()` の 2 か所にある
+  - まだ解いていない (`history` に 1 件も無い) 想定問題は、回か ID を指定したときだけ出す
+  - 問題を選ぶクエリを足すときは、`db.py` の `NOT_UNSOLVED_MOCK` を条件に入れる
 - **`curriculum` フィールド**: `questions` と `history` 両方に存在する。値は `'old'` (2024年以前) または `'new'` (2024年以降) 。絞り込みや統計では別々に扱う。
 - **問題取得モード**: `questions.py` のクエリパラメータ `mode` で切り替える — `subject` (科目別) 、`random` (ランダム) 、`wrong_only` (間違いのみ) 、`edition` (回別) 、`weak` (正答率低順) 、`rare` (未出題・少ない順) 、`needs_check` (要確認の印がある問題) 、`unreviewed` (未確認の問題) 。
 - **解く時間を計るか**: セッションの `config.timed` で決まる。設定の画面ではチェックボックス (初期値は模擬受験 `edition` だけオン) 、URL (`quiz.html?ids=...`・`quiz.html?mode=...`) から始めるときは `timed` パラメータがあるときだけ計る (値は見ない)。
