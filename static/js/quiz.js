@@ -111,6 +111,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+// 回の表示。100 より大きい回は、自分で作った想定問題 (#39、境目は db.py の MOCK_EDITION_BASE と同じ)
+function editionLabel(edition) {
+  return edition > 100 ? `第 ${edition - 100} 回想定` : `第 ${edition} 回`;
+}
+
 /* ── Setup screen ── */
 // URL から始めると、設定の画面に戻るときに初めて準備する。2 回目からは何もしない (#20)
 let setupReady = false;
@@ -151,7 +156,7 @@ async function initSetup() {
   const editions = await API.get('/api/editions').catch(() => null);
   if (editions && editions.length) {
     const sel = document.getElementById('edition-select');
-    editions.forEach(e => sel.add(new Option(`第 ${e} 回`, e)));
+    editions.forEach(e => sel.add(new Option(editionLabel(e), e)));
   }
 
   // スタートボタン
@@ -288,7 +293,7 @@ function renderView(byNav = false) {
   document.getElementById('q-meta').innerHTML = [
     '<span id="q-review-badge"></span>',
     '<span id="q-check-badge"></span>',
-    `<span class="badge bd-muted">第 ${q.edition} 回</span>`,
+    `<span class="badge bd-muted">${editionLabel(q.edition)}</span>`,
     `<span class="badge bd-primary">${q.subject_display || q.subject}</span>`,
     q.curriculum === 'new' ? '<span class="badge bd-teal">新カリキュラム</span>' : '<span class="badge bd-muted">旧カリキュラム</span>',
     q.question_type === '事例' ? '<span class="badge bd-warning">事例問題</span>' : '',

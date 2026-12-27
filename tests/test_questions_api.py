@@ -264,3 +264,49 @@ def test_weak_uses_only_answers_without_hint(client):
         post_history(client, q_hint, False, hint=True)
     ids = [q["id"] for q in client.get("/api/questions", params={"mode": "weak"}).json()]
     assert ids == [q_weak]
+
+
+# ── 自分で作った想定問題 (#39) ──
+
+HIDING_MODES = ("subject", "random", "rare", "unreviewed")  # 解く前の想定問題を出さないモード
+
+
+@pytest.mark.parametrize("mode", HIDING_MODES)
+@pytest.mark.parametrize("hint", [False, True])
+def test_mock_is_hidden_until_solved(client, mode, hint):
+    past = create(client, edition=38)
+    mock = create(client, edition=139)
+    other = create(client, edition=139, question_number=2)
+    assert ids_of(client, mode) == [past]
+    post_history(client, mock, correct=True, hint=hint)
+    assert set(ids_of(client, mode)) == {past, mock}  # 解いていない other は出ないまま
+    assert other not in ids_of(client, mode)
+
+
+def test_mock_is_hidden_with_other_filters(client):
+    past = create(client, edition=38, subject="社会保障")
+    create(client, edition=139, subject="社会保障")
+    for mode in ("subject", "random", "rare"):
+        assert ids_of(client, mode, subjects="社会保障", count=20) == [past], mode
+
+
+def test_unsolved_mock_is_returned_by_edition_or_id(client):
+    past = create(client, edition=38)
+    mock = create(client, edition=139)
+    assert ids_of(client, "edition", edition=139) == [mock]
+    assert ids_of(client, "ids", ids=mock) == [mock]
+    assert ids_of(client, "edition", edition=38) == [past]
+    assert ids_of(client, "edition") == [past]  # 回を選ばずに始めたとき
+
+
+def test_wrong_mock_is_in_wrong_only(client):
+    mock = create(client, edition=139)
+    create(client, edition=139, question_number=2)
+    post_history(client, mock, correct=False)
+    assert ids_of(client, "wrong_only") == [mock]
+
+
+def test_editions_put_mock_last(client):
+    for e in (37, 139, 38, 100):
+        create(client, edition=e)
+    assert client.get("/api/editions").json() == [100, 38, 37, 139]

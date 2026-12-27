@@ -30,6 +30,18 @@ SUBJECT_MAPPINGS = [
 # used_hint が null (列を足す前の履歴) は、ヒントなしとみなす
 NO_HINT = "COALESCE(used_hint, 0) = 0"
 
+# edition がこれより大きい問題は、自分で作った想定問題 (#39)。139 なら「第 39 回想定」。
+# 画面の表示は static/js/quiz.js の editionLabel() で、同じ境目を使う
+MOCK_EDITION_BASE = 100
+
+# まだ解いていない想定問題を除く条件 (questions の別名は q)。
+# 初見で実力を測れるように、解くまでは、回か ID を指定したときだけ出す。
+# ヒントありの解答も「解いた」に入れる。edition が null の問題は除かない
+NOT_UNSOLVED_MOCK = (
+    f"(COALESCE(q.edition, 0) <= {MOCK_EDITION_BASE}"
+    " OR EXISTS (SELECT 1 FROM history hm WHERE hm.question_id = q.id))"
+)
+
 
 def get_db_path() -> str:
     """使う DB の絶対パスを返す。環境変数 QUIZ_DB_PATH があればそれを使う。
