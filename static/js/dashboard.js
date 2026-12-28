@@ -121,7 +121,7 @@ function renderExamPrediction(overall) {
   const s = totalSec % 60;
 
   const avgStr = avg >= 60
-    ? `${Math.floor(avg / 60)}分${Math.round(avg % 60)} 秒`
+    ? `${Math.floor(avg / 60)} 分 ${Math.round(avg % 60)} 秒`
     : `${avg} 秒`;
   const totalStr = h > 0 ? `${h} 時間 ${m} 分` : `${m} 分 ${s} 秒`;
 
