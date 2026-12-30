@@ -101,3 +101,18 @@ def test_weak_questions_show_new_subject_name(client):
         answer(client, correct=False)
     weak = client.get("/api/stats").json()["weak_questions"]
     assert [(w["question_id"], w["subject"], w["total"]) for w in weak] == [("35_1", "社会福祉の原理と政策", 3)]
+
+
+def test_daily_is_split_by_japan_time(client):
+    """answered_at は UTC。日本時間の 0 時で日を区切る"""
+    with get_db() as conn:
+        day = conn.execute("SELECT DATE('now', '-3 days')").fetchone()[0]
+        next_day = conn.execute("SELECT DATE('now', '-2 days')").fetchone()[0]
+    for utc_time in ["14:59:59", "15:00:00", "23:30:00"]:  # 日本時間の 23:59・翌日の 0:00・翌日の 8:30
+        answer(client)
+        with get_db() as conn:
+            conn.execute("UPDATE history SET answered_at = ? WHERE id = (SELECT MAX(id) FROM history)",
+                         (f"{day}T{utc_time}+00:00",))
+            conn.commit()
+    daily = client.get("/api/stats").json()["daily_trend"]
+    assert [(d["date"], d["total"]) for d in daily] == [(day, 1), (next_day, 2)]

@@ -49,14 +49,14 @@ def get_stats():
                 ORDER BY subject"""
         ).fetchall()
 
-        # --- 日次正答率（直近 30 日）---
+        # --- 日次正答率（直近 30 日）。answered_at は UTC なので、日本時間の日付で区切る ---
         daily_rows = conn.execute(
-            f"""SELECT DATE(answered_at) as date,
+            f"""SELECT DATE(answered_at, '+9 hours') as date,
                        COUNT(*) as total,
                        SUM(is_correct) as correct
                 FROM history
-                WHERE answered_at >= DATE('now', '-30 days') AND {NO_HINT}
-                GROUP BY DATE(answered_at)
+                WHERE DATE(answered_at, '+9 hours') >= DATE('now', '+9 hours', '-30 days') AND {NO_HINT}
+                GROUP BY DATE(answered_at, '+9 hours')
                 ORDER BY date"""
         ).fetchall()
 
